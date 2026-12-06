@@ -278,6 +278,7 @@ class BrowserActivity : Activity() {
         instance.setPinchToZoomEnabled(false)
         instance.setZoomLevel(zoomPercentToLevel(80))
         configureBritishEnglish(instance)
+        configureDoNotTrack(instance)
 
         val tab = BrowserTab(nextTabId++, instance)
         instance.setOnUrlChangedListener { url ->
@@ -417,10 +418,12 @@ class BrowserActivity : Activity() {
     }
 
     private fun showMenu() {
+        val dntLabel = if (prefs.getBoolean("do_not_track", true)) "Do Not Track: مفعّل" else "Do Not Track: معطّل"
         val items = arrayOf(
             "إضافة للمفضلة",
             "عرض المفضلة",
             "سجل التصفح",
+            dntLabel,
             "مسح جميع بيانات التصفح",
             "العودة إلى H.B Proxy",
             "حول التطبيق"
@@ -431,12 +434,46 @@ class BrowserActivity : Activity() {
                     0 -> saveBookmark()
                     1 -> showBookmarks()
                     2 -> showHistory()
-                    3 -> confirmClearAllData()
-                    4 -> stopProxyAndReturn()
-                    5 -> showAboutDialog()
+                    3 -> setDoNotTrackEnabled(!prefs.getBoolean("do_not_track", true))
+                    4 -> confirmClearAllData()
+                    5 -> stopProxyAndReturn()
+                    6 -> showAboutDialog()
                 }
             }
             .show()
+    }
+
+    private fun configureDoNotTrack(browser: CefriumBrowser) {
+        val enabled = prefs.getBoolean("do_not_track", true)
+
+        // Apply DNT to outgoing HTTP requests for this browser target.
+        val headers = JSONObject().apply {
+            if (enabled) put("DNT", "1")
+        }
+        val params = JSONObject().put("headers", headers).toString()
+        browser.executeDevToolsMethod("Network.enable", "{}", null)
+        browser.executeDevToolsMethod("Network.setExtraHTTPHeaders", params, null)
+
+        // Expose the same preference to sites that inspect navigator.doNotTrack.
+        val value = if (enabled) "'1'" else "null"
+        val script = "Object.defineProperty(Navigator.prototype, 'doNotTrack', {get: function() { return $value; }, configurable: true});"
+        val scriptParams = JSONObject().put("source", script).toString()
+        browser.executeDevToolsMethod("Page.addScriptToEvaluateOnNewDocument", scriptParams, null)
+        browser.executeDevToolsMethod(
+            "Runtime.evaluate",
+            JSONObject().put("expression", script).toString(),
+            null
+        )
+    }
+
+    private fun setDoNotTrackEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("do_not_track", enabled).apply()
+        tabs.forEach { configureDoNotTrack(it.browser) }
+        Toast.makeText(
+            this,
+            if (enabled) "تم تفعيل Do Not Track" else "تم إيقاف Do Not Track",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun configureBritishEnglish(browser: CefriumBrowser) {
