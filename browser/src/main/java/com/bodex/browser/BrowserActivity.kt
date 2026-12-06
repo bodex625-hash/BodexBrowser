@@ -112,7 +112,7 @@ class BrowserActivity : Activity() {
         }
 
         buildInterface()
-        createNewTab("https://whoer.net")
+        createNewTab("https://bodex-check-dns.bodex625.workers.dev/")
     }
 
     private fun dp(value: Int): Int =
