@@ -130,25 +130,27 @@ class BrowserActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(black)
-            setPadding(dp(8), dp(7), dp(8), dp(3))
+            // Minimal outer spacing so the web page uses nearly the full screen.
+            setPadding(dp(2), 0, dp(2), 0)
         }
 
+        // Chrome-like compact toolbar: navigation, address field, and menu
+        // share one row instead of consuming separate vertical rows.
         val addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, dp(44))
         }
 
-        val brand = TextView(this).apply {
-            text = "HB"
-            textSize = 18f
-            setTextColor(gold)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            background = rounded(panel, gold, 13)
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(46)).apply {
-                marginEnd = dp(7)
-            }
-        }
+        addressRow.addView(makeAction("‹", 32, 21) {
+            activeTab?.browser?.let { if (it.canGoBack()) it.goBack() }
+        })
+        addressRow.addView(makeAction("›", 32, 21) {
+            activeTab?.browser?.goForward()
+        })
+        addressRow.addView(makeAction("↻", 32, 17) {
+            activeTab?.browser?.reload()
+        })
 
         address = EditText(this).apply {
             setSingleLine(true)
@@ -157,12 +159,13 @@ class BrowserActivity : Activity() {
             setHintTextColor(muted)
             hint = "ابحث أو أدخل عنوان موقع"
             setSelectAllOnFocus(true)
-            setPadding(dp(14), 0, dp(12), 0)
-            background = rounded(panel, Color.rgb(75, 65, 39), 18)
+            setPadding(dp(12), 0, dp(10), 0)
+            background = rounded(panel, Color.rgb(75, 65, 39), 20)
             imeOptions = EditorInfo.IME_ACTION_GO
             textDirection = View.TEXT_DIRECTION_LTR
-            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply {
-                marginEnd = dp(7)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                marginStart = dp(2)
+                marginEnd = dp(3)
             }
             setOnEditorActionListener { _, action, event ->
                 if (action == EditorInfo.IME_ACTION_GO ||
@@ -173,19 +176,15 @@ class BrowserActivity : Activity() {
                 } else false
             }
         }
-
-        addressRow.addView(brand)
         addressRow.addView(address)
-        addressRow.addView(makeAction("⋮", 42) { showMenu() })
+        addressRow.addView(makeAction("⋮", 32, 19) { showMenu() })
         root.addView(addressRow)
 
+        // Compact horizontal tab strip; no extra blank toolbar row.
         val tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, dp(43)).apply {
-                topMargin = dp(5)
-                bottomMargin = dp(2)
-            }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(35))
         }
         val tabScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -198,24 +197,8 @@ class BrowserActivity : Activity() {
         }
         tabScroll.addView(tabStrip)
         tabRow.addView(tabScroll)
-        tabRow.addView(makeAction("+", 42, 23) { createNewTab() })
+        tabRow.addView(makeAction("+", 34, 21) { createNewTab() })
         root.addView(tabRow)
-
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(3), dp(2), dp(5))
-        }
-        nav.addView(makeAction("‹", 40, 20) {
-            activeTab?.browser?.let { if (it.canGoBack()) it.goBack() }
-        })
-        nav.addView(makeAction("›", 40, 20) {
-            activeTab?.browser?.goForward()
-        })
-        nav.addView(makeAction("↻", 40, 18) { activeTab?.browser?.reload() })
-
-        nav.addView(View(this), LinearLayout.LayoutParams(0, dp(38), 1f))
-        root.addView(nav)
 
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
@@ -230,27 +213,22 @@ class BrowserActivity : Activity() {
         }
         root.addView(webContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        // Android 15 enforces edge-to-edge for targetSdk 35. Apply system-bar
-        // insets only on that platform so older devices keep the original layout.
+        // Android 15 enforces edge-to-edge for targetSdk 35. Apply only the
+        // system-bar insets; keep all app-created gaps at zero.
         if (Build.VERSION.SDK_INT >= 35) {
-            val baseLeft = dp(8)
-            val baseTop = dp(7)
-            val baseRight = dp(8)
-            val baseBottom = dp(3)
             ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
                 val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
                 view.setPadding(
-                    baseLeft + bars.left,
-                    baseTop + bars.top,
-                    baseRight + bars.right,
-                    baseBottom + bars.bottom
+                    dp(2) + bars.left,
+                    bars.top,
+                    dp(2) + bars.right,
+                    bars.bottom
                 )
                 insets
             }
         }
         setContentView(root)
     }
-
     private fun makeAction(
         label: String,
         width: Int,
@@ -265,8 +243,8 @@ class BrowserActivity : Activity() {
             background = rounded(panel, Color.rgb(48, 45, 36), 13)
             isClickable = true
             isFocusable = true
-            layoutParams = LinearLayout.LayoutParams(dp(width), dp(38)).apply {
-                marginEnd = dp(4)
+            layoutParams = LinearLayout.LayoutParams(dp(width), dp(32)).apply {
+                marginEnd = dp(2)
             }
             setOnClickListener { action() }
         }
@@ -351,8 +329,8 @@ class BrowserActivity : Activity() {
                     11
                 )
                 setPadding(dp(9), 0, dp(5), 0)
-                layoutParams = LinearLayout.LayoutParams(dp(142), dp(34)).apply {
-                    marginEnd = dp(5)
+                layoutParams = LinearLayout.LayoutParams(dp(132), dp(30)).apply {
+                    marginEnd = dp(3)
                 }
                 isClickable = true
                 setOnClickListener { selectTab(tab) }
