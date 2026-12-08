@@ -13,6 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -49,8 +50,8 @@ jobs:
           echo "ab6c581e6157680cfe5687ee7bbdcf95405c006c2db3701879ec44b9e5f83836  app/libs/hev-socks5-tunnel.aar" | sha256sum -c -
 
       - name: Build both applications
-        # Cefrium 0.23 requires the Java 25 toolchain configured above.
-        run: gradle --no-daemon :app:assembleDebug :browser:assembleDebug
+        timeout-minutes: 25
+        run: gradle --no-daemon --console=plain --stacktrace :app:assembleDebug :browser:assembleDebug
 
       - name: Upload H.B Proxy APK
         uses: actions/upload-artifact@v4
