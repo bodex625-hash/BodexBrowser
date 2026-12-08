@@ -27,8 +27,13 @@ class BodexVpnService : VpnService() {
             if (tun == null) return
             val running = try { TProxyService.TProxyIsRunning() } catch (_: Throwable) { false }
             if (!running) {
-                Log.e(TAG, "SOCKS5 engine stopped unexpectedly; removing VPN routes")
-                stopTunnelWithMessage("توقف محرك SOCKS5؛ تمت إعادة اتصال الإنترنت")
+                Log.e(TAG, "SOCKS5 engine stopped unexpectedly; keeping VPN routes active to fail closed")
+                monitorHandler.removeCallbacks(this)
+                // Keep the TUN descriptor and Android VPN routes installed. With
+                // no forwarding engine, packets are dropped instead of falling
+                // back to the phone's ordinary network.
+                broadcastState(true, "محرك SOCKS5 متوقف؛ الإنترنت محجوب للحماية")
+                broadcastBrowserDisconnected("توقف محرك SOCKS5؛ تم إيقاف التصفح لحماية الاتصال")
             } else {
                 monitorHandler.postDelayed(this, 1000L)
             }
@@ -99,10 +104,11 @@ class BodexVpnService : VpnService() {
                 .setMtu(1500)
                 .setBlocking(false)
                 .addAddress("198.18.0.1", 15)
+                .addAddress("fc00::1", 126)
                 // Exclude this app's own sockets to prevent an upstream routing loop.
                 .addDisallowedApplication(packageName)
                 .addRoute("0.0.0.0", 0)
-                // IPv6 is intentionally omitted to prevent traffic bypassing the SOCKS5 tunnel.
+                .addRoute("::", 0)
                 .addDnsServer("198.18.0.2")
 
             tun = builder.establish() ?: throw IllegalStateException("تعذر إنشاء واجهة VPN")
@@ -111,6 +117,7 @@ class BodexVpnService : VpnService() {
                 append("tunnel:\n")
                 append("  mtu: 1500\n")
                 append("  ipv4: 198.18.0.1\n")
+                append("  ipv6: \"fc00::1\"\n")
                 append("socks5:\n")
                 append("  address: \"").append(yaml(proxyAddress.hostAddress)).append("\"\n")
                 append("  port: ").append(port).append("\n")
@@ -185,7 +192,13 @@ class BodexVpnService : VpnService() {
             .putExtra(EXTRA_CONNECTED, connected)
             .putExtra(EXTRA_MESSAGE, message)
         sendBroadcast(Intent(stateIntent).setPackage(packageName))
-        // Notify the separately packaged browser so it closes when the VPN drops.
+        sendBroadcast(Intent(stateIntent).setPackage("com.hb.browser"))
+    }
+
+    private fun broadcastBrowserDisconnected(message: String) {
+        val stateIntent = Intent(ACTION_STATE)
+            .putExtra(EXTRA_CONNECTED, false)
+            .putExtra(EXTRA_MESSAGE, message)
         sendBroadcast(Intent(stateIntent).setPackage("com.hb.browser"))
     }
 
