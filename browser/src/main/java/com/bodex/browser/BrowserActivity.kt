@@ -255,7 +255,8 @@ class BrowserActivity : Activity() {
         instance.setJavaScriptEnabled(true)
         instance.setPinchToZoomEnabled(false)
         instance.setZoomLevel(zoomPercentToLevel(80))
-        configureBritishEnglish(instance)
+        // Keep Chromium's native User-Agent, Client Hints and language headers aligned.
+        // Do not apply a DevTools User-Agent override: it can desynchronize UA metadata.
         configureDoNotTrack(instance)
 
         val tab = BrowserTab(nextTabId++, instance)
@@ -434,31 +435,6 @@ class BrowserActivity : Activity() {
             JSONObject().put("expression", script).toString(),
             null
         )
-    }
-
-    private fun configureBritishEnglish(browser: CefriumBrowser) {
-        // Fixed British English preference for every newly created tab.
-        browser.executeDevToolsMethod(
-            "Emulation.setLocaleOverride",
-            JSONObject().put("locale", "en-GB").toString(),
-            null
-        )
-        val evaluateParams = JSONObject()
-            .put("expression", "navigator.userAgent")
-            .put("returnByValue", true)
-            .toString()
-        browser.executeDevToolsMethod("Runtime.evaluate", evaluateParams) { success, resultJson ->
-            if (!success) return@executeDevToolsMethod
-            val userAgent = try {
-                JSONObject(resultJson).optJSONObject("result")?.optString("value").orEmpty()
-            } catch (_: Exception) { "" }
-            if (userAgent.isBlank()) return@executeDevToolsMethod
-            val params = JSONObject()
-                .put("userAgent", userAgent)
-                .put("acceptLanguage", "en-GB,en;q=0.9")
-                .toString()
-            browser.executeDevToolsMethod("Network.setUserAgentOverride", params, null)
-        }
     }
 
     private fun showHistory() {
