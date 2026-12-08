@@ -19,7 +19,7 @@ import java.net.Inet4Address
 import java.net.InetAddress
 
 class BodexVpnService : VpnService() {
-    private var tun: ParcelFileDescriptor? = null
+    @Volatile private var tun: ParcelFileDescriptor? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val monitorHandler = Handler(Looper.getMainLooper())
     private val engineMonitor = object : Runnable {
@@ -54,7 +54,7 @@ class BodexVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> stopTunnel()
+            ACTION_STOP -> worker.execute { stopTunnel() }
             ACTION_START -> {
                 val host = intent.getStringExtra(EXTRA_HOST).orEmpty()
                 val port = intent.getIntExtra(EXTRA_PORT, 0)
@@ -141,10 +141,23 @@ class BodexVpnService : VpnService() {
             if (!TProxyService.TProxyStartService(config.absolutePath, tun!!.fd)) {
                 throw IllegalStateException("محرك SOCKS5 لم يبدأ")
             }
-            Log.i(TAG, "SOCKS5 engine thread started; upstream=$host:$port")
+            // The native call starts its worker asynchronously. Do not report the VPN
+            // as connected until the engine confirms that it is actually running.
+            var engineReady = false
+            for (attempt in 0 until 30) {
+                if (try { TProxyService.TProxyIsRunning() } catch (_: Throwable) { false }) {
+                    engineReady = true
+                    break
+                }
+                Thread.sleep(100L)
+            }
+            if (!engineReady) {
+                throw IllegalStateException("بدأ طلب النفق لكن محرك SOCKS5 لم يؤكد التشغيل")
+            }
+            Log.i(TAG, "SOCKS5 engine running; upstream=$host:$port")
             monitorHandler.removeCallbacks(engineMonitor)
             monitorHandler.postDelayed(engineMonitor, 1000L)
-            broadcastState(true, "محرك SOCKS5 يعمل")
+            broadcastState(true, "نفق SOCKS5 يعمل")
         } catch (e: Exception) {
             Log.e(TAG, "VPN start failed", e)
             stopTunnel()
