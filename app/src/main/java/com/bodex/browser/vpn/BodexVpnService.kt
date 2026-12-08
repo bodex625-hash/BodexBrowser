@@ -107,6 +107,8 @@ class BodexVpnService : VpnService() {
                 // Exclude this app's own sockets to prevent an upstream routing loop.
                 .addDisallowedApplication(packageName)
                 .addRoute("0.0.0.0", 0)
+                // Keep IPv6 inside the VPN interface but omit an IPv6 tunnel address/config;
+                // HEV therefore has no IPv6 stack to forward it through SOCKS5 (fail closed).
                 .addRoute("::", 0)
                 .addDnsServer("198.18.0.2")
 
