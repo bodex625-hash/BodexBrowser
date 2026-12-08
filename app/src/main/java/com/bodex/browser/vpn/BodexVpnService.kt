@@ -104,7 +104,6 @@ class BodexVpnService : VpnService() {
                 .setMtu(1500)
                 .setBlocking(false)
                 .addAddress("198.18.0.1", 15)
-                .addAddress("fc00::1", 126)
                 // Exclude this app's own sockets to prevent an upstream routing loop.
                 .addDisallowedApplication(packageName)
                 .addRoute("0.0.0.0", 0)
@@ -117,7 +116,6 @@ class BodexVpnService : VpnService() {
                 append("tunnel:\n")
                 append("  mtu: 1500\n")
                 append("  ipv4: 198.18.0.1\n")
-                append("  ipv6: \"fc00::1\"\n")
                 append("socks5:\n")
                 append("  address: \"").append(yaml(proxyAddress.hostAddress)).append("\"\n")
                 append("  port: ").append(port).append("\n")
