@@ -95,7 +95,7 @@ class BrowserActivity : Activity() {
 
         profile = CefriumProfile.getDefault()
         // Keep the HTTP Accept-Language header and navigator.languages identical.
-        // Cefrium 0.22+ applies this value to both network requests and page JS.
+        // Cefrium 0.23.0 applies this value to both network requests and page JS.
         val deviceLanguages = android.os.LocaleList.getDefault().toLanguageTags()
         if (deviceLanguages.isNotBlank() && !profile.setAcceptLanguages(deviceLanguages)) {
             Toast.makeText(this, "تعذر مزامنة لغات المتصفح مع لغة الجهاز", Toast.LENGTH_LONG).show()
