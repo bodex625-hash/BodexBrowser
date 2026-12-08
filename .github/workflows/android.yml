@@ -49,6 +49,7 @@ jobs:
           echo "ab6c581e6157680cfe5687ee7bbdcf95405c006c2db3701879ec44b9e5f83836  app/libs/hev-socks5-tunnel.aar" | sha256sum -c -
 
       - name: Build both applications
+        # Cefrium 0.23 requires the Java 25 toolchain configured above.
         run: gradle --no-daemon :app:assembleDebug :browser:assembleDebug
 
       - name: Upload H.B Proxy APK
