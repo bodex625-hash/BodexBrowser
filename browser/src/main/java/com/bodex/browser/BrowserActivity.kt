@@ -36,7 +36,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.cefrium.CefriumBrowser
 import com.cefrium.CefriumProfile
-import org.json.JSONObject
 import java.util.concurrent.Executors
 
 class BrowserActivity : Activity() {
@@ -95,6 +94,14 @@ class BrowserActivity : Activity() {
         }
 
         profile = CefriumProfile.getDefault()
+        // Keep the HTTP Accept-Language header and navigator.languages identical.
+        // Cefrium 0.22+ applies this value to both network requests and page JS.
+        val deviceLanguages = android.os.LocaleList.getDefault().toLanguageTags()
+        if (deviceLanguages.isNotBlank() && !profile.setAcceptLanguages(deviceLanguages)) {
+            Toast.makeText(this, "تعذر مزامنة لغات المتصفح مع لغة الجهاز", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         // Remove the old persistent Chromium SOCKS proxy setting. Chromium
         // now opens ordinary TCP/UDP sockets, all captured by the full-route
         // Android VPN and forwarded by HEV through the upstream SOCKS5 UDP relay.
@@ -257,7 +264,6 @@ class BrowserActivity : Activity() {
         instance.setZoomLevel(zoomPercentToLevel(80))
         // Keep Chromium's native User-Agent, Client Hints and language headers aligned.
         // Do not apply a DevTools User-Agent override: it can desynchronize UA metadata.
-        configureDoNotTrack(instance)
 
         val tab = BrowserTab(nextTabId++, instance)
         instance.setOnUrlChangedListener { url ->
@@ -417,24 +423,6 @@ class BrowserActivity : Activity() {
                 }
             }
             .show()
-    }
-
-    private fun configureDoNotTrack(browser: CefriumBrowser) {
-        // Do Not Track is permanently enabled; there is no user-facing toggle.
-        val headers = JSONObject().put("DNT", "1")
-        val params = JSONObject().put("headers", headers).toString()
-        browser.executeDevToolsMethod("Network.enable", "{}", null)
-        browser.executeDevToolsMethod("Network.setExtraHTTPHeaders", params, null)
-
-        // Expose the enabled signal to sites that inspect navigator.doNotTrack.
-        val script = "Object.defineProperty(Navigator.prototype, 'doNotTrack', {get: function() { return '1'; }, configurable: true});"
-        val scriptParams = JSONObject().put("source", script).toString()
-        browser.executeDevToolsMethod("Page.addScriptToEvaluateOnNewDocument", scriptParams, null)
-        browser.executeDevToolsMethod(
-            "Runtime.evaluate",
-            JSONObject().put("expression", script).toString(),
-            null
-        )
     }
 
     private fun showHistory() {
